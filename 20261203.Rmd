@@ -1,0 +1,383 @@
+---
+title: '20261203'
+author: "jb"
+date: "2026-12-03"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Day 3: Fulminating Farmland
+
+## The task
+
+Link: <https://adventofcode.com/2026/day/3>.
+
+> That's where you come in. The Elves hand you a map of all of the trees in the area (your puzzle input).
+>
+> The map is a grid where each position either contains a tree (`#`) or just ground (`.`). Your job is to count the number of times that four trees occur exactly at the four corners of a grid-aligned square.
+
+For example, each of these small maps contains one square:
+
+```{r eval=FALSE}
+#...#
+.....
+.....
+.....
+#...#
+```
+
+```{r eval=FALSE}
+.#..#
+.....
+.....
+.#..#
+.....
+```
+
+```{r eval=FALSE}
+.....
+.....
+.##..
+.##..
+.....
+```
+
+```{r eval=FALSE}
+#.###
+.##.#
+##.##
+.#.#.
+.##.#
+```
+
+These maps each contain two squares:
+
+```{r eval=FALSE}
+#..#
+.##.
+.##.
+#..#
+```
+
+```{r eval=FALSE}
+#...#
+.....
+..#.#
+.....
+#.#.#
+```
+
+```{r eval=FALSE}
+#...#..
+.......
+..#...#
+.......
+#...#..
+.......
+..#...#
+```
+
+```{r eval=FALSE}
+.##..
+.##.#
+.....
+#.##.
+..##.
+```
+
+This map contains 5 squares (four small and one large):
+
+```{r eval=FALSE}
+#.#.#
+.....
+#.#.#
+.....
+#.#.#
+```
+
+This map contains 30 squares:
+
+```{r eval=FALSE}
+#####
+#####
+#####
+#####
+#####
+```
+
+
+### Solution with sample input
+
+Mein Lösungsansatz: 
+
+Schleife zeilenweise, dann runter: 
+- Check ob Baum (#)
+- wenn ja, check ob X€{1....x} Postitionen rechts, drunter und drunter rechts (die anderen drei Ecken) auch ein Baum ist
+- wenn ja, Zähler um 1 erhöhen
+
+```{r solution}
+input <- "#.#.#
+.....
+#.#.#
+.....
+#.#.#
+"
+
+# Input in Matrix umwandeln
+input 
+input_vec <- strsplit(input, "")[[1]] 
+input_vec
+anzahl_zeilen <- length(grep(input_vec, pattern="\n")) 
+anzahl_zeilen
+input_matrix <- matrix(input_vec, byrow=TRUE, nrow = anzahl_zeilen)
+input_matrix <- input_matrix[, 1:ncol(input_matrix)-1] # Spalte für Zeilenumbrüche entfernen
+input_matrix 
+
+# wie groß ist das Rechteck, in dem wir suchen wollen?
+
+# Schleife, die durch alle Zeilen und alle Spalten läuft
+zaehler <- 0
+for (z in 1:nrow(input_matrix)){
+  for (s in 1:ncol(input_matrix)){
+
+    # falls es ein Baum ist, berechne wie viel Platz es gibt
+    if (input_matrix[z,s] == "#"){
+      platz_nach_rechts <- ncol(input_matrix) - s
+      platz_nach_unten <- nrow(input_matrix) - z
+      platz <- min(platz_nach_rechts, platz_nach_unten)
+      # falls noch Platz ist 
+      if(platz > 0)
+        for (p in 1:platz){ 
+
+        # je nachdem, wie viel Platz p noch ist, prüfe ob ringsum Bäume sind
+          if(input_matrix[z    ,s + p] == "#" &    # p. Feld nach rechts
+             input_matrix[z + p,s    ] == "#" &    # p. Feld nach unten
+             input_matrix[z + p,s + p] == "#"){    # p. Feld nach rechts und unten
+
+            zaehler <- zaehler + 1   # falls überall Bäume sind, erhöhe den Zähler
+          }
+        }
+    }
+  }
+}
+zaehler
+```
+
+### Solution with the *actual* numbers
+
+```{r data, include=FALSE}
+library(httr)
+url <- "https://adventofcode.com/2026/day/3/input"
+
+response <- GET(
+  url,
+  set_cookies(session = Sys.getenv("AOC_SESSION"))
+)
+
+stop_for_status(response)
+
+input <- readLines(
+  textConnection(content(response, "text", encoding = "UTF-8")), skipNul = TRUE
+)
+
+# urgh! Es liegen keine Zeilenumbrüche (\n) vor, sondern Zeilen
+# --> umwandeln in Matrix
+
+input_matrix <- do.call(rbind, strsplit(input, ""))
+```
+
+```{r}
+input_matrix[1:10, 1:10]
+zaehler <- 0
+
+start_janine <- Sys.time()
+for (z in 1:nrow(input_matrix)){
+  for (s in 1:ncol(input_matrix)){
+
+    # falls es ein Baum ist, berechne wie viel Platz es noch gibt
+    if (input_matrix[z,s] == "#"){
+      platz_nach_rechts <- ncol(input_matrix) - s
+      platz_nach_unten <- nrow(input_matrix) - z
+      platz <- min(platz_nach_rechts, platz_nach_unten)
+      # falls noch Platz ist 
+      if(platz > 0)
+        for (p in 1:platz){ 
+          
+          # je nachdem, wie viel Platz p noch ist, prüfe ob ringsum Bäume sind
+          if(input_matrix[z    ,s + p] == "#" &    # p. Feld nach rechts
+             input_matrix[z + p,s    ] == "#" &    # p. Feld nach unten
+             input_matrix[z + p,s + p] == "#"){    # p. Feld nach rechts und unten
+
+            zaehler <- zaehler + 1   # falls überall Bäume sind, erhöhe den Zähler
+          }
+        }
+    }
+  }
+}
+elapsed_janine <- difftime(Sys.time(), start_janine)
+zaehler
+```
+
+### Better solution (ChatGPT)
+
+> Erst einmal: Deine Lösung ist keineswegs schlecht! 😊 Im Gegenteil: Du hast das Problem richtig verstanden, in eine passende Datenstruktur überführt und einen Algorithmus entwickelt, der die Aufgabe vollständig löst.
+>
+> Und besonders schön finde ich: Du hast nicht einfach irgendwelche Koordinatenkombinationen ausprobiert, sondern eine sinnvolle Einschränkung eingebaut, indem du nur nach rechts und unten suchst.
+>
+> Ich würde deine Lösung als solide imperative Lösung mit einigen typischen Stellen betrachten, an denen man R noch etwas eleganter einsetzen kann.
+
+> Was ich an deiner Stelle mitnehmen würde:
+>
+> -   Bei strukturierten Eingaben zuerst überlegen, wie man sie möglichst direkt in eine passende Datenstruktur umwandelt.    
+> -   Schleifen sind nicht schlecht! Gerade beim Lernen sind sie oft die beste Wahl.  
+> -   Überlege, ob du unnötige Iterationen vermeiden kannst.   
+> -   Lerne nach und nach Funktionen wie which(), arr.ind = TRUE, %in%, apply() und outer() kennen.  
+> -   Versuche nicht, jeden Code zwanghaft in eine möglichst kurze R-Einzeiler-Lösung umzuwandeln.  
+>
+> Eine Sache möchte ich besonders hervorheben: Du hast das Problem algorithmisch verstanden. Das ist bei Advent of Code viel wichtiger als die Frage, ob man es mit drei Schleifen oder einer besonders cleveren R-Funktion löst.
+
+
+```{r}
+
+# Input
+zeilen <- strsplit(trimws(input), "")
+mat <- do.call(rbind, strsplit(input, ""))
+
+# Koordinaten aller Bäume
+baeume <- which(mat == "#", arr.ind = TRUE)
+head(baeume)
+
+# Koordinaten als Zeichenketten speichern
+baum_set <- paste(baeume[, 1], baeume[, 2], sep = ",")
+
+# Mögliche obere linke Ecken
+start <- baeume[
+  baeume[, 1] < nrow(mat) &
+  baeume[, 2] < ncol(mat), ,
+  drop = FALSE
+]
+
+zaehler <- 0
+
+start_chatgpt <- Sys.time()
+for (i in seq_len(nrow(start))) {
+
+  z <- start[i, 1]
+  s <- start[i, 2]
+
+  platz <- min(nrow(mat) - z, ncol(mat) - s)
+
+  for (p in seq_len(platz)) {
+
+    ecken <- c(
+      paste(z, s + p, sep = ","),
+      paste(z + p, s, sep = ","),
+      paste(z + p, s + p, sep = ",")
+    )
+
+    if (all(ecken %in% baum_set)) {
+      zaehler <- zaehler + 1
+    }
+  }
+}
+elapsed_chatgpt <- difftime(Sys.time(), start_chatgpt)
+zaehler
+```
+
+Ich hatte das Gefühl, das hat länger gedauert. 💁‍♀️ Systematischer Zeitvergleich: 
+
+- Mein Lösungsansatz: `r round(elapsed_janine, 5)` Sekunden  
+- Lösungsansatz von ChatGPT: `r round(elapsed_chatgpt,5)` Sekunden  
+
+Schneller! 🎉
+
+## Part 2
+
+> As you're finishing your analysis, one of the Elves points out that the local afforestation protocols don't actually require that the trees be planted in a grid-aligned way. The resulting squares might be rotated!
+>
+> Your job is once again to count squares, but now, you'll need to include squares at any rotation. For example, these maps each contain one square:
+
+```{r eval = F}
+#...#
+.....
+.....
+.....
+#...#
+```
+
+```{r eval = F}
+.#...
+....#
+.....
+#....
+...#.
+```
+
+```{r eval = F}
+..#..
+.....
+#...#
+.....
+..#..
+```
+
+```{r eval = F}
+....#..
+.......
+#......
+.......
+......#
+.......
+..#....
+```
+
+These maps each contain 6 squares (four small squares, a medium square, and a large square):
+
+```{r eval = F}
+#..#..#
+.......
+.......
+#..#..#
+.......
+.......
+#..#..#
+```
+
+```{r eval = F}
+..#....
+....#..
+.#....#
+...#...
+#....#.
+..#....
+....#..
+```
+
+This map contains 5 squares:
+
+```{r eval = F}
+#.###
+.##.#
+##.##
+.#.#.
+.##.#
+```
+
+
+This map contains 196 squares:
+
+```{r eval = F}
+#######
+#######
+#######
+#######
+#######
+#######
+#######
+```
+
+
+Analyze your map again. Allowing for rotated squares, how many squares does the map contain?
