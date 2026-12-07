@@ -1,0 +1,446 @@
+---
+title: 'Advent of Code 2026'
+subtitle: 'Day 5: Rhythmic Factory'
+author: "Queen Janine"
+date: "2026-12-07"
+format: html
+toc: true
+error: true
+warning: true
+---
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+# Day 5: Rhythmic Factory ⭐
+
+## Teil 1
+
+Link: <https://adventofcode.com/2026/day/5>.
+
+> You exit the mountain pass and turn the corner to arrive at some kind of large manufacturing facility. Although the facility produces a vast assortment of useful components, what you're here for today is multiple large tanks of magic smoke.
+> 
+> The Elves don't need any help loading the magic smoke onto the train, so you spend a few minutes exploring the interesting machines in the facility. In one room, a group of Elves is struggling to operate what appears to be a normal microwave.
+> 
+> As you approach, you discover that the Elves are just trying to figure out how to input the appropriate cook time for their lunch. Once you're close enough to read the button labels, you immediately realize the problem: this isn't actually a normal microwave at all. It's a fancy microwave.
+> Fancy microwaves are similar to normal microwaves. They have a screen which can display digits, and they have buttons that let you input the cook time. However, one important difference is that fancy microwaves have unusual buttons (for optimized product experience ergonomics, apparently).
+> 
+> The screen initially displays the value `0`. The available buttons (your puzzle input) might be any of the following, where `A` and `B` are placeholders for numbers:
+
+-    `[A]`: When pressed, appends A to the displayed value. (If the displayed value was `0`, it is replaced with `A` instead.) So, if the screen currently shows `0`, pushing `[3]` once would change the value to `3`, and pushing it a second time would change the value to `33`.  
+-    `[\*A]`: When pressed, multiplies the displayed value by `A`. If the screen currently shows `0`, pushing `[\*11]` once would leave the value as `0`; if the screen currently shows `123`, pushing `[*11]` would change the value to `1353`.  
+-    `[/A]`: When pressed, divides the displayed value by `A`, rounded down. If the screen currently shows `118`, pushing `[/7]` would change the value to `16`; pushing `[/7]` again would change the value to `2`.  
+-    `[A->B]`: When pressed, replaces all instances of `A` in the displayed value with `B`. If the screen currently shows `101`, pushing `[1->8]` would change the value to `808`. If the screen currently shows `0`, pushing `[0->8]` would change the value to `8`.  
+-    `[oct]`: When pressed, replaces the displayed value with the digits of its octal representation. If the screen currently shows `123`, pushing `[oct]` would change the value to `173`; pushing `[oct]` a second time would change the value to `255`.  
+-    `[bksp]`: When pressed, removes the rightmost digit of the displayed value. (If the displayed value only had one digit, the value becomes `0` instead.) If the screen currently shows `26`, pushing `[bksp]` would change the value to `2`; pushing `[bksp]` a second time would change the value to `0`, and pushing `[bksp]` again would leave the value as `0`.  
+ 
+> Rather than call you every time they want to cook something in the microwave, the Elves would like to know every number that they can reach with at most three button presses (starting from the screen displaying `0`).
+> 
+> For example, suppose the fancy microwave had these buttons:
+
+```{r eval = FALSE}
+[9] [*9] [/2] [1->9] [oct] [bksp]
+```
+
+> Starting from `0`, you could obtain the following numbers with at most three button presses (where each number is followed by an example method to obtain it):
+
+```{r eval= FALSE}
+0: (no buttons pushed)
+1: [9][oct][bksp]
+2: [9][/2][/2]
+4: [9][/2]
+5: [9][oct][/2]
+8: [9][*9][bksp]
+9: [9]
+11: [9][oct]
+13: [9][oct][oct]
+36: [9][/2][*9]
+40: [9][*9][/2]
+49: [9][9][/2]
+81: [9][*9]
+89: [9][*9][1->9]
+99: [9][9]
+119: [9][oct][9]
+121: [9][*9][oct]
+143: [9][9][oct]
+729: [9][*9][*9]
+819: [9][*9][9]
+891: [9][9][*9]
+999: [9][9][9]
+```
+
+> The sum of all of these numbers (counting each distinct number only once) is `4268`.
+> 
+> **Considering just the buttons on the Elves' fancy microwave, what is the sum of every number reachable in at most three button presses**?
+
+
+### Reproduktion der Beispieldaten
+
+Je eine Funktion pro Knopf bauen: 
+
+```{r}
+library(stingr)
+
+# Knopf [A]
+press_a <- function(value, a){
+  return(as.numeric(paste0(value, a)))
+}
+press_a(value = "0" , a = "3")      # --> 3
+press_a(value = "3" , a = "3")      # --> 33
+
+# Knopf [\*A]
+press_timesa <- function(value, a){
+  return(as.numeric(value) * as.numeric(a))
+}
+press_timesa(value = "0" , a = "11")      # --> 0
+press_timesa(value = "123" , a = "11")    # --> 1353
+
+# Knopf [/A]
+press_diva <- function(value, a){
+  as.numeric(floor(as.numeric(value) / as.numeric(a)))
+}
+press_diva(value = "118" , a = "7")      # --> 16
+press_diva(value = "16" , a = "7")       # --> 2
+
+# Knopf [A->B]
+press_atob <- function(value, a, b){
+  as.numeric(stringr::str_replace_all(value, a, b))
+}
+press_atob(value = "101", a = "1", b = "8")     # --> 808
+press_atob(value = "0", a = "0", b = "8")       # --> 8
+
+# Knopf [oct]
+press_oct <- function(value){
+  return(as.numeric(as.character(as.octmode(as.numeric(value)))))
+}
+press_oct("123")      # --> 173
+press_oct("173")      # --> 255
+
+# Knopf [bksp]
+press_bksp <- function(value){
+  return(floor(as.numeric(value)/10))
+}
+press_bksp("9")      # --> 0
+press_bksp("26")     # --> 2
+press_bksp("2")      # --> 0
+```
+
+Knöpfe (also Elemente des Input-Vektors) nacheinander drücken, Ergebnis prüfen
+
+```{r}
+# input <- "[9][oct][bksp]"
+input <- "[9][/2][/2]"
+input_vec <- strsplit(input, "\\]")[[1]]
+input_vec <- stringr::str_remove_all(input_vec, "\\[")
+```
+
+```{r}
+
+display <- 0
+
+for (i in seq_along(input_vec)){
+  
+  if(grepl("^[0-9]$", input_vec[i])){
+    
+    display <- press_a(value = as.character(display), a = input_vec[i])
+
+  }else if(grepl("\\*", input_vec[i])){
+    
+    display <- press_timesa(value = as.character(display), 
+                             a = stringr::str_remove(input_vec[i], "\\*"))
+
+  }else if(grepl("/", input_vec[i])){
+    
+    display <- press_diva(value = as.character(display), 
+                           a = stringr::str_remove(input_vec[i], "/"))
+
+  }else if(grepl("->", input_vec[i])){
+    
+    display <- press_atob(value = as.character(display), 
+                           a = strsplit(input_vec[i], "->")[[1]][1],
+                           b = strsplit(input_vec[i], "->")[[1]][2])
+
+  }else if(grepl("oct", input_vec[i])){
+    
+    display <- press_oct(value = as.character(display))
+
+  }else if(grepl("bksp", input_vec[i])){
+    
+    display <- press_bksp(value = as.character(display))
+
+  }
+  print(display)
+}
+```
+
+Und jetzt alle Zeilen der Beispiel-Syntax durchlaufen lassen, Summe der Display-Werte berechnen
+
+```{r}
+input <- "0: (no buttons pushed)
+1: [9][oct][bksp]
+2: [9][/2][/2]
+4: [9][/2]
+5: [9][oct][/2]
+8: [9][*9][bksp]
+9: [9]
+11: [9][oct]
+13: [9][oct][oct]
+36: [9][/2][*9]
+40: [9][*9][/2]
+49: [9][9][/2]
+81: [9][*9]
+89: [9][*9][1->9]
+99: [9][9]
+119: [9][oct][9]
+121: [9][*9][oct]
+143: [9][9][oct]
+729: [9][*9][*9]
+819: [9][*9][9]
+891: [9][9][*9]
+999: [9][9][9]"
+
+input_lines <- strsplit(input, "\n")[[1]]
+display_sum <- 0
+
+for (l in 2:length(input_lines)){
+  solution <- as.numeric(strsplit(input_lines[l], ": ")[[1]][[1]])
+  input <- strsplit(input_lines[l], ": ")[[1]][[2]]
+  input_vec <- strsplit(input, "\\]")[[1]]
+  input_vec <- stringr::str_remove_all(input_vec, "\\[")
+  
+  
+  display <- 0
+  
+  for (i in seq_along(input_vec)){
+    
+    if(grepl("^[0-9]$", input_vec[i])){
+      display <- press_a(value = as.character(display), a = input_vec[i])
+    }else if(grepl("\\*", input_vec[i])){
+      display <- press_timesa(value = as.character(display), 
+                              a = stringr::str_remove(input_vec[i], "\\*"))
+    }else if(grepl("/", input_vec[i])){
+      display <- press_diva(value = as.character(display), 
+                            a = stringr::str_remove(input_vec[i], "/"))
+    }else if(grepl("->", input_vec[i])){
+      display <- press_atob(value = as.character(display), 
+                            a = strsplit(input_vec[i], "->")[[1]][1],
+                            b = strsplit(input_vec[i], "->")[[1]][2])
+    }else if(grepl("oct", input_vec[i])){
+      display <- press_oct(value = as.character(display))
+    }else if(grepl("bksp", input_vec[i])){
+      display <- press_bksp(value = as.character(display))
+    }
+  }
+  display_sum <- display_sum + display
+  
+  eval <- ifelse(solution == display, "✅","❌")
+  cat("Zeile:", l, "\t-  Input war:", input, "\t-   Lösung war: ", solution, "\t-  Meine Lösung: ", display, eval, "\n")
+  
+}
+
+print(display_sum)
+```
+
+
+### Lösung für Teil 1
+
+Gefragt ist nach der Summe aller möglichen Tastenkombinationen mit bis zu 3 mal drücken. 
+
+**Mein Lösungsansatz**:  
+
+- Liste mit permutierten Tasten erstellen (mit 1, 2, 3 mal drücken)   
+- Berechnung des jeweiligen Displaywerts mit der Schleife oben   
+- Summe der uniquen Displaywerte berechnen   
+
+```{r}
+all_buttons <- "[*9] [oct] [1->9] [bksp] [/2] [9] [0->6] [4] [*5]" 
+all_buttons <- strsplit(all_buttons, " ")[[1]]
+
+library(gtools)
+
+permutationen <- c(
+  apply(permutations(length(all_buttons), 1, all_buttons),                      1, paste0, collapse = ""), 
+  apply(permutations(length(all_buttons), 2, all_buttons, repeats.allowed = T), 1, paste0, collapse = ""), 
+  apply(permutations(length(all_buttons), 3, all_buttons, repeats.allowed = T), 1, paste0, collapse = "")
+)
+
+display_values <- NULL
+
+for (l in seq_along(permutationen)){
+  input_vec <- strsplit(permutationen[l], "\\]")[[1]]
+  input_vec <- stringr::str_remove_all(input_vec, "\\[")
+  
+  display <- 0
+  
+  for (i in seq_along(input_vec)){
+    
+    if(grepl("^[0-9]$", input_vec[i])){
+      display <- press_a(value = as.character(display), a = input_vec[i])
+    }else if(grepl("\\*", input_vec[i])){
+      display <- press_timesa(value = as.character(display), 
+                              a = stringr::str_remove(input_vec[i], "\\*"))
+    }else if(grepl("/", input_vec[i])){
+      display <- press_diva(value = as.character(display), 
+                            a = stringr::str_remove(input_vec[i], "/"))
+    }else if(grepl("->", input_vec[i])){
+      display <- press_atob(value = as.character(display), 
+                            a = strsplit(input_vec[i], "->")[[1]][1],
+                            b = strsplit(input_vec[i], "->")[[1]][2])
+    }else if(grepl("oct", input_vec[i])){
+      display <- press_oct(value = as.character(display))
+    }else if(grepl("bksp", input_vec[i])){
+      display <- press_bksp(value = as.character(display))
+    }
+  }
+  display_values[l] <- display
+  
+}
+
+sum(unique(display_values))
+```
+
+Das war richtig! ⭐
+
+
+### Einschätzung ChatGPT
+
+> Ich finde Deinen Ansatz durchaus interessant. Du hast das Problem nicht einfach mit einer mathematischen Formel erschlagen, sondern die einzelnen Knöpfe als Funktionen modelliert und anschließend die möglichen Knopfkombinationen systematisch durchgespielt.
+> 
+> Das ist grundsätzlich eine gute Vorgehensweise. Gerade für solche Advent-of-Code-Aufgaben ist es sinnvoll, ein Problem zunächst in kleine, unabhängige Operationen zu zerlegen.
+>
+> Deine Lösung ist eine gute, nachvollziehbare Brute-Force-Lösung. Und das ist keineswegs schlecht!
+>
+> Du hast das Problem korrekt modelliert, die einzelnen Operationen sinnvoll abstrahiert und die möglichen Kombinationen systematisch untersucht.
+
+
+## Part 2
+
+> Sometimes, when their code is compiling, the Elves have time for more than three button presses. They'd like to know every number they can make using the buttons on the fancy microwave.
+>
+> Of course, even fancy microwaves have limits, regardless of what the fancy salespeople want you to believe. In this case, the fancy microwave's screen can only display at most four digits. As a safety feature, if a button would cause the value displayed by the screen to exceed four digits, that button instead does nothing.
+>
+> So, if the displayed value were `4096`, pushing `[*2]` would change the value to `8192`. However, pushing `[*2]` while the screen shows `8192` would have no effect, leaving the displayed value as `8192`.
+>
+> Consider the above example again. Starting from `0`, you could obtain many different numbers with any number of button presses. The sum of every distinct number you could obtain is `35332647`.
+>
+> **What is the sum of every number reachable in any number of button presses?**
+
+
+### Lösung, die ich mit ChatGPT ermittelt habe - aber gut verstehe!
+
+Lösungsansatz: **Breadth-First Search (BFS)**
+
+> Hier kommt ein wichtiges Konzept aus der Informatik ins Spiel: Breitensuche (BFS). Die Idee ist ganz einfach: Du merkst dir alle Zahlen, die du bereits erreicht hast. Anschließend probierst du von jeder dieser Zahlen sämtliche Knöpfe aus. Neue Zahlen kommen auf eine Liste. Zahlen, die du schon kennst, ignorierst du. Das wiederholst du, bis keine neuen Zahlen mehr gefunden werden.
+>
+> Schritt für Schritt
+>
+> Wir benötigen zwei Mengen:  
+>
+> - visited: Alle Zahlen, die wir bereits gefunden haben.  
+> - open: Zahlen, die wir noch untersuchen müssen.  
+>
+> Am Anfang:  
+>
+> - visited = {0}   
+> - open = {0}   
+> 
+> Jetzt beginnt die Suche: 
+> 
+> - Schritt 1: Nimm eine Zahl aus open.  
+> - Schritt 2: Drücke jeden verfügbaren Knopf auf dieser Zahl.    
+> - Schritt 3: Prüfe das Ergebnis:  
+>    - Ist es größer als 9999? Dann bleibt die Zahl unverändert.  
+>    - Haben wir das Ergebnis bereits in visited? Dann ignorieren wir es.  
+>    - Ist es neu? Dann speichern wir es in beiden Mengen.  
+> - Schritt 4: Wiederhole das Ganze.  
+
+
+```{r}
+### Übergeordnete Funktion für alle Knöpfe
+
+press_button <- function(value, button) {
+
+  if (grepl("^\\[\\*\\d+\\]$", button)) {
+    a <- gsub("\\[|\\]|\\*", "", button)
+    new_value <- press_timesa(value, a)
+  } else if (grepl("^\\[/\\d+\\]$", button)) {
+    a <- gsub("\\[|\\]|/", "", button)
+    new_value <- press_diva(value, a)
+  } else if (grepl("^\\[\\d\\]$", button)) {
+    a <- gsub("\\[|\\]", "", button)
+    new_value <- press_a(value, a)
+  } else if (grepl("->", button, fixed = TRUE)) {
+    digits <- strsplit(
+      gsub("\\[|\\]", "", button),
+      "->",
+      fixed = TRUE
+    )[[1]]
+    new_value <- press_atob(
+      as.character(value),
+      stringr::fixed(digits[1]),
+      digits[2]
+    )
+  } else if (button == "[oct]") {
+    new_value <- press_oct(value)
+  } else if (button == "[bksp]") {
+    new_value <- press_bksp(value)
+  }
+  
+  # Display maximal vierstellig
+  if (new_value > 9999) {
+    return(value)
+  }
+  
+  return(as.numeric(new_value))
+}
+
+
+### Breitensuche
+
+# Alle möglichen Display-Werte
+visited <- rep(FALSE, 10000)
+
+# Warteschlange
+queue <- integer(10000)
+
+# Startwert
+visited[1] <- TRUE
+queue[1] <- 0
+
+head <- 1
+tail <- 1
+
+
+while (head <= tail) {
+  
+  current <- queue[head]
+  head <- head + 1
+  
+  for (button in all_buttons) {
+    
+    new_value <- press_button(current, button)
+    
+    index <- new_value + 1
+    
+    if (!visited[index]) {
+      
+      visited[index] <- TRUE
+      
+      tail <- tail + 1
+      queue[tail] <- new_value
+      
+    }
+  }
+}
+
+
+# Ergebnis
+display_values <- which(visited) - 1
+length(display_values)
+loesung <- sum(display_values)
+print(loesung)
+```
+
